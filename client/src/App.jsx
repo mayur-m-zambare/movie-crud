@@ -15,10 +15,35 @@ import {
   RefreshCw,
   Popcorn,
   Menu,
+  X,
 } from "lucide-react";
 import { movieApi, getErrorMessage } from "./services/api";
 import MovieCard from "./components/MovieCard";
 import MovieModal from "./components/MovieModal";
+
+const ACTIVITY_KEY = "movie-crud-recent-activity";
+
+function getSavedActivities() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ACTIVITY_KEY) || "[]");
+    return Array.isArray(saved) ? saved.slice(0, 10) : [];
+  } catch {
+    return [];
+  }
+}
+
+function formatActivityTime(timestamp) {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "Recently";
+  const diff = Date.now() - date.getTime();
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "Yesterday" : `${days}d ago`;
+}
 
 export default function App() {
   const [movies, setMovies] = useState([]);
@@ -41,6 +66,9 @@ export default function App() {
     top: 0,
     favorite: "—",
   });
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const [activities, setActivities] = useState(getSavedActivities);
+  const [hasUnreadActivity, setHasUnreadActivity] = useState(() => getSavedActivities().length > 0);
 
   const loadMovies = useCallback(async () => {
     setLoading(true);
@@ -87,6 +115,11 @@ export default function App() {
       toast.success(isEditing
         ? "Movie updated successfully."
         : "Movie added to your collection.");
+      const title = payload instanceof FormData ? payload.get("title") : "Movie";
+      addActivity(
+        isEditing ? "edit" : "add",
+        isEditing ? `Updated "${title}"` : `Added "${title}" to your collection`,
+      );
       await loadMovies();
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -115,6 +148,7 @@ export default function App() {
               try {
                 await movieApi.remove(movie._id);
                 toast.success("Movie deleted successfully.");
+                addActivity("delete", `Deleted "${movie.title}" from your collection`);
                 await loadMovies();
               } catch (err) {
                 toast.error(getErrorMessage(err));
@@ -133,6 +167,12 @@ export default function App() {
       await movieApi.toggleFavorite(movie._id);
       toast.success(
         movie.favorite ? "Removed from My Movies." : "Added to My Movies.",
+      );
+      addActivity(
+        movie.favorite ? "unfavorite" : "favorite",
+        movie.favorite
+          ? `Removed "${movie.title}" from My Movies`
+          : `Added "${movie.title}" to My Movies`,
       );
       await loadMovies();
     } catch (err) {
@@ -198,6 +238,35 @@ export default function App() {
       window.removeEventListener("resize", closeOnDesktop);
     };
   }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    if (!notificationOpen) return;
+
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setNotificationOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [notificationOpen]);
+
+  function addActivity(type, message) {
+    setHasUnreadActivity(true);
+    const activity = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      type,
+      message,
+      createdAt: new Date().toISOString(),
+    };
+    setActivities((current) => {
+      const updated = [activity, ...current].slice(0, 10);
+      try {
+        localStorage.setItem(ACTIVITY_KEY, JSON.stringify(updated));
+      } catch {
+        // Activity history still works for the current session if storage is unavailable.
+      }
+      return updated;
+    });
+  }
 
   return (
     <div className="app-shell">
@@ -280,8 +349,17 @@ export default function App() {
           </div>
           <div className="top-actions">
             <span className="date-label">YOUR PERSONAL CINEMA</span>
-            <button className="icon-btn" title="Notifications">
+            <button
+              className="icon-btn notification-button"
+              title="Notifications"
+              aria-label="Open notifications"
+              onClick={() => {
+                setNotificationOpen(true);
+                setHasUnreadActivity(false);
+              }}
+            >
               <Bell size={18} />
+              {hasUnreadActivity && <span className="notification-dot" />}
             </button>
             <div className="avatar small">M</div>
           </div>
@@ -531,6 +609,70 @@ export default function App() {
           onSave={saveMovie}
           saving={saving}
         />
+      )}
+      {notificationOpen && (
+        <div
+          className="modal-backdrop notification-backdrop"
+          onMouseDown={(event) => event.target === event.currentTarget && setNotificationOpen(false)}
+        >
+          <section className="modal notification-modal" role="dialog" aria-modal="true" aria-label="Recent activity">
+            <div className="modal-head notification-head">
+              <div>
+                <span className="eyebrow">RECENT TASKS</span>
+                <h2>Notifications</h2>
+              </div>
+              <button
+                className="icon-btn"
+                onClick={() => setNotificationOpen(false)}
+                aria-label="Close notifications"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {activities.length ? (
+              <div className="activity-list">
+                {activities.slice(0, 10).map((activity) => (
+                  <article className="activity-item" key={activity.id}>
+                    <span className={`activity-icon activity-${activity.type}`}>
+                      {activity.type === "delete" ? "−" : activity.type === "edit" ? "✎" : "+"}
+                    </span>
+                    <div>
+                      <p>{activity.message}</p>
+                      <time>{formatActivityTime(activity.createdAt)}</time>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="notification-empty">
+                <Bell size={28} />
+                <strong>No recent tasks</strong>
+                <p>Your movie additions, edits, deletes, and favorites will appear here.</p>
+              </div>
+            )}
+
+            {activities.length > 0 && (
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    setActivities([]);
+                    setHasUnreadActivity(false);
+                    try {
+                      localStorage.removeItem(ACTIVITY_KEY);
+                    } catch {
+                      // Storage may be unavailable.
+                    }
+                  }}
+                >
+                  Clear all
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
       )}
     </div>
   );
