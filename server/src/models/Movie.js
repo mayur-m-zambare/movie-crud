@@ -8,6 +8,12 @@ const movieSchema = new mongoose.Schema(
       trim: true,
       maxlength: 120,
     },
+    normalizedTitle: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      select: false,
+    },
     genre: {
       type: String,
       required: [true, "Genre is required"],
@@ -27,4 +33,13 @@ const movieSchema = new mongoose.Schema(
 );
 
 movieSchema.index({ title: "text", genre: 1 });
+movieSchema.index({ normalizedTitle: 1 }, { unique: true, sparse: true });
+
+movieSchema.pre("validate", function setNormalizedTitle(next) {
+  if (typeof this.title === "string") {
+    this.normalizedTitle = this.title.trim().toLocaleLowerCase();
+  }
+  next();
+});
+
 export default mongoose.model("Movie", movieSchema);

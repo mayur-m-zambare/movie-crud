@@ -1153,3 +1153,35 @@ button {
   border-color: #d44f9b66 !important;
   background: #d44f9b20 !important;
 }
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0 36px;
+}
+.pagination-button {
+  min-width: 82px;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #141220;
+  color: #c6bfd4;
+  font-size: 11px;
+  font-weight: 700;
+}
+.pagination-button:hover:not(:disabled) {
+  border-color: #9c62e45e;
+  color: #fff;
+  background: #1a1728;
+}
+.pagination-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.pagination-pages {
+  min-width: 96px;
+  text-align: center;
+  color: #aaa1bb;
+  font-size: 11px;
+}

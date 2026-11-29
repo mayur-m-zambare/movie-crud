@@ -19,9 +19,12 @@ export function errorHandler(err, req, res, next) {
       .json({ success: false, message: "Invalid ID or value." });
   }
   if (err.code === 11000) {
+    const duplicateTitle = err.keyPattern?.normalizedTitle || err.keyPattern?.title;
     return res.status(409).json({
       success: false,
-      message: "A record with this value already exists.",
+      message: duplicateTitle
+        ? "A movie with this name already exists."
+        : "A record with this value already exists.",
     });
   }
   res.status(err.status || 500).json({

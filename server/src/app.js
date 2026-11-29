@@ -7,7 +7,6 @@ import { errorHandler, notFound } from "./middleware/errorHandler.js";
 const app = express();
 const allowedOrigins = [
   "http://localhost:5173",
-  "https://movie-crud-azure.vercel.app",
   "https://movie-crud-front-end.onrender.com",
 ];
 

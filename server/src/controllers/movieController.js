@@ -12,6 +12,8 @@ export const getMovies = asyncHandler(async (req, res) => {
     sort = "newest",
     favorite = "",
   } = req.query;
+  const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
   const filter = {};
   if (q.trim()) filter.title = { $regex: escapeRegex(q.trim()), $options: "i" };
   if (genre.trim()) filter.genre = genre.trim();
@@ -34,10 +36,52 @@ export const getMovies = asyncHandler(async (req, res) => {
     ratingLow: { rating: 1, createdAt: -1 },
     title: { title: 1 },
   };
-  const movies = await Movie.find(filter)
-    .sort(sortMap[sort] || sortMap.newest)
-    .lean();
-  res.json({ success: true, count: movies.length, data: movies });
+
+  const [movies, total, summary, genreSummary] = await Promise.all([
+    Movie.find(filter)
+      .sort(sortMap[sort] || sortMap.newest)
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Movie.countDocuments(filter),
+    Movie.aggregate([
+      { $match: filter },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          average: { $avg: "$rating" },
+          top: {
+            $sum: { $cond: [{ $eq: ["$rating", 5] }, 1, 0] },
+          },
+        },
+      },
+    ]),
+    Movie.aggregate([
+      { $match: filter },
+      { $group: { _id: "$genre", count: { $sum: 1 } } },
+      { $sort: { count: -1, _id: 1 } },
+      { $limit: 1 },
+    ]),
+  ]);
+
+  const pages = Math.ceil(total / limit);
+  const totals = summary[0] || { total: 0, average: 0, top: 0 };
+  res.json({
+    success: true,
+    count: movies.length,
+    total,
+    page,
+    pages,
+    limit,
+    data: movies,
+    stats: {
+      total: totals.total,
+      average: totals.average ? totals.average.toFixed(1) : "0.0",
+      top: totals.top,
+      favorite: genreSummary[0]?._id || "—",
+    },
+  });
 });
 
 export const getMovie = asyncHandler(async (req, res) => {
@@ -55,8 +99,20 @@ export const getMovie = asyncHandler(async (req, res) => {
 });
 
 export const createMovie = asyncHandler(async (req, res) => {
+  const title = String(req.body.title || "").trim();
+  const duplicate = await Movie.findOne({
+    title: { $regex: `^${escapeRegex(title)}$`, $options: "i" },
+  }).lean();
+  if (duplicate) {
+    return res.status(409).json({
+      success: false,
+      message: `A movie named "${duplicate.title}" already exists.`,
+    });
+  }
+
   const movie = await Movie.create({
-    title: req.body.title,
+    title,
+    normalizedTitle: title.toLocaleLowerCase(),
     genre: req.body.genre,
     rating: req.body.rating,
     poster: req.file ? `/uploads/posters/${req.file.filename}` : "",
@@ -77,10 +133,26 @@ export const updateMovie = asyncHandler(async (req, res) => {
   if (!existing)
     return res
       .status(404)
-      .json({ success: false, message: "Movie not found." });
+      .json({
+        success: false,
+        message: "Movie not found.",
+      });
+
+  const title = String(req.body.title || "").trim();
+  const duplicate = await Movie.findOne({
+    _id: { $ne: existing._id },
+    title: { $regex: `^${escapeRegex(title)}$`, $options: "i" },
+  }).lean();
+  if (duplicate) {
+    return res.status(409).json({
+      success: false,
+      message: `A movie named "${duplicate.title}" already exists.`,
+    });
+  }
 
   const updates = {
-    title: req.body.title,
+    title,
+    normalizedTitle: title.toLocaleLowerCase(),
     genre: req.body.genre,
     rating: req.body.rating,
     favorite: req.body.favorite === "true" || req.body.favorite === true,

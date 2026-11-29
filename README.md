@@ -1,4 +1,4 @@
-# movie-crud AI
+# movie-crud
 
 A Day 1 MERN implementation: MongoDB persistence, Express REST API, React dashboard, movie CRUD, search, genre filter, rating filter, and Top Pick highlighting.
 
@@ -41,7 +41,7 @@ Open the Vite URL shown in the terminal (normally `http://localhost:5173`).
 | Method | Route | Purpose |
 |---|---|---|
 | GET | `/api/health` | API health check |
-| GET | `/api/movies` | List movies; supports `q`, `genre`, `rating`, `sort` query parameters |
+| GET | `/api/movies` | Paginated list; supports `q`, `genre`, `rating`, `sort`, `favorite`, `page`, and `limit` query parameters |
 | GET | `/api/movies/:id` | Get one movie |
 | POST | `/api/movies` | Create movie |
 | PUT | `/api/movies/:id` | Update movie |
@@ -62,3 +62,8 @@ Example movie body:
 - Title and genre are required. Rating must be a number from 1 to 5.
 - Movies rated 5 are marked as **TOP PICK** in the interface.
 - If the API cannot connect, check that MongoDB is running and `MONGODB_URI` is correct.
+
+## Pagination
+- The movies API supports pagination.
+- Query parameters: `page` (default: 1), `limit` (default: 10).
+- Response metadata includes `totalPages` and `currentPage`.

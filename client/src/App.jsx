@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import {
   Film,
@@ -33,6 +33,14 @@ export default function App() {
   const [error, setError] = useState("");
   const [activeView, setActiveView] = useState("dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [stats, setStats] = useState({
+    total: 0,
+    average: "0.0",
+    top: 0,
+    favorite: "—",
+  });
 
   const loadMovies = useCallback(async () => {
     setLoading(true);
@@ -43,34 +51,30 @@ export default function App() {
         genre,
         rating,
         sort,
+        page,
+        limit: 10,
         favorite: activeView === "favorites" ? "true" : "",
       });
-      setMovies(response.data.data || []);
+      const payload = response.data;
+      setMovies(payload.data || []);
+      setTotalPages(payload.pages || 1);
+      setStats(
+        payload.stats || { total: 0, average: "0.0", top: 0, favorite: "—" },
+      );
+
+      if (payload.pages > 0 && page > payload.pages) {
+        setPage(payload.pages);
+      }
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [query, genre, rating, sort, activeView]);
+  }, [query, genre, rating, sort, activeView, page]);
 
   useEffect(() => {
     loadMovies();
   }, [loadMovies]);
-
-  const stats = useMemo(() => {
-    const total = movies.length;
-    const average = total
-      ? (movies.reduce((sum, m) => sum + m.rating, 0) / total).toFixed(1)
-      : "0.0";
-    const top = movies.filter((m) => m.rating === 5).length;
-    const counts = movies.reduce((acc, m) => {
-      if (m.favorite) acc[m.genre] = (acc[m.genre] || 0) + 1;
-      return acc;
-    }, {});
-    const favorite =
-      Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || "—";
-    return { total, average, top, favorite };
-  }, [movies]);
 
   async function saveMovie(payload) {
     setSaving(true);
@@ -141,6 +145,7 @@ export default function App() {
     setQuery("");
     setGenre("");
     setRating("");
+    setPage(1);
     setMobileMenuOpen(false);
   }
 
@@ -149,6 +154,7 @@ export default function App() {
     setQuery("");
     setGenre("");
     setRating("");
+    setPage(1);
     setMobileMenuOpen(false);
   }
 
@@ -209,7 +215,7 @@ export default function App() {
           </div>
           <div>
             <strong>
-              movie-crud<span> AI</span>
+              movie-crud
             </strong>
             <small>MOVIE TRACKER</small>
           </div>
@@ -266,7 +272,7 @@ export default function App() {
               <Menu size={20} />
             </button>
             <div className="mobile-brand">
-              <Film size={20} /> movie-crud <b>AI</b>
+              <Film size={20} /> movie-crud
             </div>
           </div>
           <div className="breadcrumb">
@@ -350,14 +356,25 @@ export default function App() {
             <Search size={17} />
             <input
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search your movie collection..."
             />
-            {query && <button onClick={() => setQuery("")}>×</button>}
+            {query && (
+              <button onClick={() => { setQuery(""); setPage(1); }}>×</button>
+            )}
           </div>
           <div className="filter-wrap">
             <SlidersHorizontal size={16} />
-            <select value={genre} onChange={(e) => setGenre(e.target.value)}>
+            <select
+              value={genre}
+              onChange={(e) => {
+                setGenre(e.target.value);
+                setPage(1);
+              }}
+            >
               <option value="">All genres</option>
               {[
                 "Action",
@@ -380,7 +397,10 @@ export default function App() {
           <select
             className="sort-select"
             value={rating}
-            onChange={(e) => setRating(e.target.value)}
+            onChange={(e) => {
+              setRating(e.target.value);
+              setPage(1);
+            }}
           >
             <option value="">All ratings</option>
             {[5, 4, 3, 2, 1].map((n) => (
@@ -392,7 +412,10 @@ export default function App() {
           <select
             className="sort-select"
             value={sort}
-            onChange={(e) => setSort(e.target.value)}
+            onChange={(e) => {
+              setSort(e.target.value);
+              setPage(1);
+            }}
           >
             <option value="newest">Recently added</option>
             <option value="oldest">Oldest first</option>
@@ -456,6 +479,7 @@ export default function App() {
                       setQuery("");
                       setGenre("");
                       setRating("");
+                      setPage(1);
                     }
                   : openAdd
               }
@@ -471,8 +495,30 @@ export default function App() {
           </div>
         )}
 
+        {!loading && !error && movies.length > 0 && totalPages > 1 && (
+          <nav className="pagination" aria-label="Movie list pagination">
+            <button
+              className="pagination-button"
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              disabled={page <= 1}
+            >
+              Previous
+            </button>
+            <span className="pagination-pages">
+              Page {page} of {totalPages}
+            </span>
+            <button
+              className="pagination-button"
+              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+              disabled={page >= totalPages}
+            >
+              Next
+            </button>
+          </nav>
+        )}
+
         <footer className="footer">
-          <span>© 2026 movie-crud AI</span>
+          <span>© 2026 movie-crud</span>
           <span>
             <i /> Mayur Zambare
           </span>
