@@ -616,7 +616,8 @@ button {
   color: #c99dff;
   border-color: #9c62e4;
 }
-.empty-state,
+
+.empty-state,.empty-state,
 .state-panel {
   margin-top: 18px;
   border: 1px dashed #71509a66;
@@ -1230,4 +1231,18 @@ button {
     max-height: calc(100dvh - 78px);
     overflow-y: auto;
   }
+}
+
+/* FORCE PINK FAVORITE HEART — appended so it wins over earlier button rules */
+.movie-actions button.favorite-active,
+.movie-actions button.favorite-active:hover,
+.movie-actions button.favorite-active:focus-visible {
+  color: #ec4899 !important;
+  border-color: #ec4899 !important;
+}
+
+.movie-actions button.favorite-active svg {
+  color: #ec4899 !important;
+  stroke: #ec4899 !important;
+  fill: #ec4899 !important;
 }
